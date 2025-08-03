@@ -1,0 +1,156 @@
+version: '3.8'
+
+services:
+  # Oracle Database
+  oracle:
+    image: container-registry.oracle.com/database/express:21.3.0-xe
+    container_name: votify-oracle
+    environment:
+      - ORACLE_PWD=SecurePassword123!
+      - ORACLE_CHARACTERSET=AL32UTF8
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+      - ./database/schema_oracle.sql:/opt/oracle/scripts/startup/schema.sql
+    healthcheck:
+      test: ["CMD", "sqlplus", "-L", "system/SecurePassword123!@//localhost:1521/XE", "@healthcheck.sql"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks:
+      - votify-network
+
+  # Redis for caching and session management
+  redis:
+    image: redis:7.2-alpine
+    container_name: votify-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --requirepass votify_redis_password
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - votify-network
+
+  # Python Flask API
+  python-api:
+    build:
+      context: ./python-api
+      dockerfile: Dockerfile
+    container_name: votify-python-api
+    environment:
+      - DATABASE_URL=oracle+cx_oracle://votify_user:SecurePassword123!@oracle:1521/XE
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=votify_redis_password
+      - SECRET_KEY=your-secret-key-change-in-production
+      - JWT_SECRET_KEY=your-jwt-secret-key-change-in-production
+      - FLASK_ENV=production
+    ports:
+      - "5000:5000"
+    depends_on:
+      oracle:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - votify-network
+    restart: unless-stopped
+
+  # Java Spring Boot Services
+  java-services:
+    build:
+      context: ./java-services
+      dockerfile: Dockerfile
+    container_name: votify-java-services
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:oracle:thin:@oracle:1521:XE
+      - SPRING_DATASOURCE_USERNAME=votify_user
+      - SPRING_DATASOURCE_PASSWORD=SecurePassword123!
+      - SPRING_REDIS_HOST=redis
+      - SPRING_REDIS_PORT=6379
+      - SPRING_REDIS_PASSWORD=votify_redis_password
+      - APP_JWT_SECRET=your-jwt-secret-key-change-in-production
+      - APP_SECURITY_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8080
+    ports:
+      - "8081:8081"
+    depends_on:
+      oracle:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/api/v2/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - votify-network
+    restart: unless-stopped
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: votify-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - python-api
+      - java-services
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - votify-network
+    restart: unless-stopped
+
+  # Frontend Development Server (for development only)
+  frontend-dev:
+    image: node:18-alpine
+    container_name: votify-frontend-dev
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "3000:3000"
+    command: >
+      sh -c "npm install -g http-server &&
+             cd /app &&
+             http-server -p 3000 -a 0.0.0.0 --cors"
+    depends_on:
+      - nginx
+    networks:
+      - votify-network
+    profiles:
+      - dev
+
+volumes:
+  oracle_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  votify-network:
+    driver: bridge 

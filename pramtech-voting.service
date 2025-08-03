@@ -1,0 +1,19 @@
+[Unit]
+Description=PramTech Voting System
+After=network.target mysql.service redis.service
+
+[Service]
+Type=notify
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/pramtech-voting
+Environment=PATH=/opt/pramtech-voting/venv/bin
+ExecStart=/opt/pramtech-voting/venv/bin/gunicorn --config gunicorn.conf.py app:app
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=5
+PrivateTmp=true
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

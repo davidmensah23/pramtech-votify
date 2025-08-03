@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: pramtech-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: SecurePassword123!
+      MYSQL_DATABASE: pramtechvotify
+      MYSQL_USER: votify_user
+      MYSQL_PASSWORD: SecurePassword123!
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    networks:
+      - pramtech-network
+    restart: unless-stopped
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: pramtech-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - pramtech-network
+    restart: unless-stopped
+
+  # Python API
+  api:
+    build: .
+    container_name: pramtech-api
+    environment:
+      - DATABASE_URL=mysql+pymysql://votify_user:SecurePassword123!@mysql:3306/pramtechvotify
+      - REDIS_URL=redis://redis:6379/0
+      - FLASK_ENV=production
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
+    depends_on:
+      - mysql
+      - redis
+    networks:
+      - pramtech-network
+    restart: unless-stopped
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: pramtech-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/ssl:/etc/nginx/ssl
+      - ./frontend:/usr/share/nginx/html
+    depends_on:
+      - api
+    networks:
+      - pramtech-network
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  pramtech-network:
+    driver: bridge

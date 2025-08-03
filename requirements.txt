@@ -1,0 +1,50 @@
+# PramTech Voting System - Production Requirements
+
+# Core Framework
+Flask==3.1.1
+Flask-CORS==6.0.1
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.5
+Flask-JWT-Extended==4.6.0
+
+# Database
+PyMySQL==1.1.1
+cryptography==45.0.5
+SQLAlchemy==2.0.42
+
+# HTTP and API
+requests==2.32.3
+urllib3==2.3.0
+
+# Utilities
+python-dotenv==1.0.1
+click==8.2.1
+Jinja2==3.1.6
+Werkzeug==3.1.3
+
+# Production Server
+gunicorn==22.0.0
+gevent==24.8.0
+
+# Monitoring and Logging
+structlog==24.4.0
+prometheus-client==0.21.1
+
+# Security
+bcrypt==4.1.2
+passlib==1.7.4
+
+# Data Processing
+pandas==2.2.3
+numpy==2.1.4
+
+# Caching
+redis==5.2.1
+celery==5.4.0
+
+# File Handling
+Pillow==11.0.0
+python-multipart==0.0.20
+
+# Configuration
+PyYAML==6.0.2

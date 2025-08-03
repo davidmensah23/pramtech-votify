@@ -158,12 +158,12 @@ pramtech-voting-system/
 
 ### Production Deployment
 1. Install production dependencies:
-   ```bash
+```bash
    pip install gunicorn
    ```
 
 2. Run with Gunicorn:
-   ```bash
+```bash
    gunicorn -w 4 -b 0.0.0.0:5000 complete-voting-api:app
    ```
 
